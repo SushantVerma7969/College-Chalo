@@ -69,7 +69,7 @@ body[data-prototype] .emergency-footer { display: none; }
   color: var(--paper);
 }
 .hero-copy { display: flex; flex-direction: column; justify-content: center; align-items: start; padding: clamp(30px, 5.3vw, 62px); }
-.hero-copy h1 { font-size: clamp(3.15rem, 6.6vw, 6rem); line-height: .98; letter-spacing: -.085em; }
+.hero-copy h1 { font-size: clamp(2.7rem, 5.15vw, 4.2rem); line-height: .98; letter-spacing: -.075em; }
 .hero-copy h1 em { font-style: normal; color: #ffb392; }
 .hero-kicker, .pilot-kicker {
   margin-bottom: 15px;
@@ -200,6 +200,7 @@ summary { cursor: pointer; font-size: .93rem; font-weight: 800; padding: 10px 0;
 .map-foot { padding: 12px 17px; color: #dce7dc; font-size: .8rem; }
 
 .profiles, .results { margin-top: 24px; padding-top: 23px; border-top: 1px solid var(--line); }
+.results { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,340px),1fr)); gap: 12px; }
 .profiles > p { max-width: 62ch; margin-top: 7px; }
 .accounts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin-top: 16px; }
 .accounts button { display: flex; align-items: center; gap: 10px; text-align: left; min-height: 68px; padding: 10px 13px; box-shadow: var(--shadow); }
@@ -215,9 +216,9 @@ summary { cursor: pointer; font-size: .93rem; font-weight: 800; padding: 10px 0;
 main > .panel, #app > .panel, #app > article, #app > form { max-width: 51rem; }
 .hero + h2, #app > h2 { margin-top: 23px; }
 .result-heading, .row, .ticket-top, .driver { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.result-heading { flex-wrap: wrap; margin-bottom: 8px; }
+.result-heading { grid-column: 1 / -1; flex-wrap: wrap; margin-bottom: 2px; }
 .result-heading p { color: var(--muted); }
-.results .ride { max-width: 48rem; }
+.results .ride { max-width: 48rem; margin: 0; }
 .ride { padding: clamp(15px,2.7vw,25px); }
 .chip { background: var(--leaf); color: #2c533e; white-space: nowrap; }
 .ticket-top { color: var(--muted); font-size: .85rem; }
@@ -240,6 +241,7 @@ main > .panel, #app > .panel, #app > article, #app > form { max-width: 51rem; }
 .ride-actions { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
 .ride-actions details { margin: 0; }
 .empty { border-style: dashed; box-shadow: none; }
+.results .empty { grid-column: 1 / -1; margin: 0; }
 .empty p { margin: 5px 0; }
 
 .navrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; margin: -7px 0 21px; border-bottom: 1px solid var(--line); }
