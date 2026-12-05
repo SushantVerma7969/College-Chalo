@@ -194,7 +194,7 @@ summary { cursor: pointer; font-size: .93rem; font-weight: 800; padding: 10px 0;
 }
 .route-map > span { align-self: center; color: #ffb392; }
 .route-map h3 { margin: 0 0 8px; color: #e0e8dc; font-size: .82rem; letter-spacing: 0; }
-.route-map button { display: block; width: 100%; text-align: left; min-height: 42px; margin: 5px 0; padding: 7px 9px; border-color: #ffffff40; background: #f9f7ef; font-size: .83rem; }
+.route-map button { display: block; width: 100%; text-align: left; min-height: 42px; margin: 5px 0; padding: 7px 9px; border-color: #ffffff40; background: #f9f7ef; color: var(--ink); font-size: .83rem; }
 .route-map button:hover { background: var(--apricot); border-color: var(--apricot); }
 .route-map button[aria-pressed="true"] { background: var(--apricot); border-color: var(--accent); }
 .map-foot { padding: 12px 17px; color: #dce7dc; font-size: .8rem; }
