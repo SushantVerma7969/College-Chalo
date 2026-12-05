@@ -30,7 +30,8 @@ const sessionToken=(cookie:string|undefined)=>(cookie||'').match(cookiePattern)?
 const {act,pickups,expirePending}=service(db,pilot?{facultyStudents:process.env.PILOT_FACULTY_STUDENTS==='1'}:undefined);
 const digest=(s:string)=>createHash('sha256').update(s).digest('hex');
 const attempts=new Map<string,{count:number,end:number}>();
-const files=new Set(['index.html','style.css','app.js','en.js','transport.js','routes.js','symbol.svg','wordmark.svg','mono.svg','favicon.svg','corridor.svg']);
+const files=new Set(['index.html','style.css','app.js','en.js','transport.js','routes.js','symbol.svg','wordmark.svg','mono.svg','favicon.svg','corridor.svg',
+  'install.js','manifest.webmanifest','app-icon-192.png','app-icon-512.png','campus-commute.webp','manrope.woff2']);
 const pilotRoutes=new Map([['/rides','index.html'],['/terms','terms.html'],['/privacy','privacy.html']]);
 const pilotFiles=new Set(['pilot.html','pilot.js','terms.html','privacy.html']);
 const escapeHtml=(value:unknown)=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
@@ -72,7 +73,7 @@ createServer(async(req,res)=>{
       const file=path==='/'?(pilot?'pilot.html':'index.html'):(pilot?pilotRoutes.get(path):undefined)??path.slice(1);
       if(!files.has(file)&&!(pilot&&pilotFiles.has(file))){send(404,{});return}
       const type=file.split('.').pop()!;
-      res.setHeader('Content-Type',({html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',svg:'image/svg+xml'} as Record<string,string>)[type]);
+      res.setHeader('Content-Type',({html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',svg:'image/svg+xml',webmanifest:'application/manifest+json',png:'image/png',webp:'image/webp',woff2:'font/woff2'} as Record<string,string>)[type]);
       const content=await readFile(new URL('./static/'+file,import.meta.url));
       if(pilot&&file==='index.html')res.end(content.toString().replace('<body>','<body data-pilot>').replace('Classroom demo','Private pilot'));
       else res.end(content);

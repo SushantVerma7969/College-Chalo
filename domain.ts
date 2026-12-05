@@ -4,7 +4,7 @@ import {stops,campusGates,scheduledDates} from './static/routes.js';
 const driverPreferences=['Any','Woman driver','Man driver','Women-only ride'];
 const vehicleTypes=['Car','Bike','Unspecified'];
 const launchCorridor='Corridor A';
-export type Launch={facultyStudents:boolean};
+export type Launch={facultyStudents:boolean,prototype?:boolean};
 function passengerRoles(u:any,values:any){
   const selected=roleList(values);
   check(roles.includes(u.role)&&(!values?.length||selected.every(role=>role===u.role)),'Choose your own campus community for your ride.');
@@ -43,6 +43,7 @@ export function filters(v:any,user:any){
   return {...route(v),width:number(v.width,0,240),roles:roleList(v.roles),gender:v.gender};
 }
 export function service(db:DatabaseSync, support={contact:"",hours:""},launch?:Launch){
+  const prototype=launch?.prototype===true;
   const one=(sql:string,...args:any[])=>db.prepare(sql).get(...args) as any;
   const all=(sql:string,...args:any[])=>db.prepare(sql).all(...args) as any[];
   const run=(sql:string,...args:any[])=>db.prepare(sql).run(...args);
@@ -79,7 +80,7 @@ export function service(db:DatabaseSync, support={contact:"",hours:""},launch?:L
   const free=(id:number)=>ride(id).capacity-one("SELECT count(*) n FROM booking WHERE ride=? AND status='Accepted'",id).n;
   const blocked=(a:number,b:number)=>!!one('SELECT 1 FROM block WHERE (actor=? AND other=?) OR (actor=? AND other=?)',a,b,b,a);
   const valid=(u:any)=>u&&u.mail&&u.affiliation&&u.adult&&!u.suspended&&roles.includes(u.role);
-  const approved=(u:any,date:string)=>valid(u)&&u.driver_until>=date&&u.vehicle_until>=date&&(!launch||!!u.vehicle_photo);
+  const approved=(u:any,date:string)=>valid(u)&&u.driver_until>=date&&u.vehicle_until>=date&&(!launch||prototype||!!u.vehicle_photo);
   const future=(r:any)=>Date.parse(r.day+'T00:00:00+05:30')+r.minute*60000>Date.now();
   const paused=()=>!!one('SELECT paused FROM setting').paused;
   const notes=(u:number,msg:string)=>run('INSERT INTO notice(member,message) VALUES(?,?)',u,msg);
@@ -162,7 +163,7 @@ export function service(db:DatabaseSync, support={contact:"",hours:""},launch?:L
         const r=ride(b.ride),d=member(r.driver),mine=u.id===d.id,f=JSON.parse(b.filters);
         const accepted=b.status==='Accepted';
         return {ride:r.id,arrived:b.arrived,boarded:b.boarded,estimate:b.quoted_rupees,id:b.id,status:b.status,mine,other:mine?member(b.passenger).name:d.name,a:f.a,b:f.b,day:r.day,minute:r.minute+minutesBetween(r.a,f.a),vehicle:accepted?d.vehicle:null,
-          costShare:b.cost_share,upi:!mine&&(accepted||b.status==='Completed')?b.payee_upi:null,vehiclePhoto:launch&&accepted&&d.vehicle_photo?'/vehicle-photo/'+b.id:null,
+          costShare:b.cost_share,upi:!mine&&(accepted||b.status==='Completed')?b.payee_upi:null,vehiclePhoto:launch&&!prototype&&accepted&&d.vehicle_photo?'/vehicle-photo/'+b.id:null,
           requestSeries:b.request_series};
       });
       const labels=[...stops];for(const point of all('SELECT id,name FROM pickup'))labels[point.id]=point.name;
@@ -170,7 +171,7 @@ export function service(db:DatabaseSync, support={contact:"",hours:""},launch?:L
       const completedTrips=one('SELECT count(*) AS n FROM completed_trip WHERE driver=?',u.id).n;
       const completedRides=completedTrips+one("SELECT count(*) AS n FROM booking WHERE passenger=? AND status='Completed'",u.id).n;
       return {launch:!!launch,facultyStudents:!!launch?.facultyStudents,configuredGates:launch?campusGates.filter(id=>location(id)):campusGates,
-        meetingPoints:all('SELECT * FROM meeting_point'),points:pickups(),commute:saved?{days:JSON.parse(saved.days),minute:saved.minute,...(saved.a!=null?{a:saved.a,b:saved.b}:{})}:null,completedTrips,completedRides,user:{...rest,vehicle_ready:!launch||!!vehicle_photo,defaults:JSON.parse(defaults)},offers:all('SELECT * FROM ride WHERE driver=? ORDER BY id DESC',u.id).map(r=>{
+        meetingPoints:all('SELECT * FROM meeting_point'),points:pickups(),commute:saved?{days:JSON.parse(saved.days),minute:saved.minute,...(saved.a!=null?{a:saved.a,b:saved.b}:{})}:null,completedTrips,completedRides,user:{...rest,vehicle_ready:!launch||prototype||!!vehicle_photo,defaults:JSON.parse(defaults)},offers:all('SELECT * FROM ride WHERE driver=? ORDER BY id DESC',u.id).map(r=>{
         const amounts=one("SELECT count(*) AS passengers,count(quoted_rupees) AS priced,sum(quoted_rupees) AS total FROM booking WHERE ride=? AND status='Completed'",r.id);
         return {...card(r),completedPassengers:amounts.passengers,gross:amounts.passengers===amounts.priced?amounts.total:null};
       }),bookings,notices:all('SELECT message FROM notice WHERE member=? ORDER BY id DESC LIMIT 30',u.id),paused:paused(),tomorrow:day(1),stops:labels,roles,support:support.contact,hours:support.hours};
@@ -312,7 +313,7 @@ export function service(db:DatabaseSync, support={contact:"",hours:""},launch?:L
       for(const b of active(id))change(b,'Cancelled');return;
     }
     if(['accept','accept-series','decline','withdraw','cancel','report','feedback','block','complete','arrive','board','no-show'].includes(op)){
-      check(!launch||!['arrive','board','feedback'].includes(op),'Access unavailable.');
+      check(!launch||(op!=='feedback'&&(prototype||!['arrive','board'].includes(op))),'Access unavailable.');
       const b=one('SELECT * FROM booking WHERE id=?',id);check(b);
       const r=ride(b.ride),driver=u.id===r.driver,other=driver?b.passenger:r.driver;
       check(driver||u.id===b.passenger);
@@ -325,7 +326,7 @@ export function service(db:DatabaseSync, support={contact:"",hours:""},launch?:L
         const now=Date.now();
         if(op==='arrive'){
           if(b.arrived)return;
-          check(now>=pickup-15*60000&&now<pickup+120*60000,'Check the pickup time before recording arrival.');
+          check(prototype||(now>=pickup-15*60000&&now<pickup+120*60000),'Check the pickup time before recording arrival.');
           run('UPDATE booking SET arrived=? WHERE id=?',now,id);notes(b.passenger,'Driver arrived at your pickup.');
         }else if(op==='board'){
           if(b.boarded)return;
@@ -350,7 +351,7 @@ export function service(db:DatabaseSync, support={contact:"",hours:""},launch?:L
         run('INSERT INTO incident(booking,actor,subject,kind,note) VALUES(?,?,?,?,?)',id,u.id,other,op,v.note.trim());
         run('INSERT INTO audit(actor,action,object) VALUES(?,?,?)',u.id,op,id);
       }else{
-        const rule={decline:[driver,'Pending','Declined'],withdraw:[!driver,'Pending','Withdrawn'],cancel:[true,'Accepted','Cancelled'],complete:[driver&&!future({...r,minute:r.minute+minutesBetween(r.a,r.b)}),'Accepted','Completed']}[op]!;
+        const rule={decline:[driver,'Pending','Declined'],withdraw:[!driver,'Pending','Withdrawn'],cancel:[true,'Accepted','Cancelled'],complete:[driver&&(prototype||!future({...r,minute:r.minute+minutesBetween(r.a,r.b)})),'Accepted','Completed']}[op]!;
         check(rule[0]);if(op==='complete'&&b.status!=='Completed')check(b.boarded,'Check boarding before recording completion.');if(b.status===rule[2])return;check(b.status===rule[1]);change(b,String(rule[2]));
         if(op==='complete'&&!one('SELECT 1 FROM completed_trip WHERE ride=?',r.id)){
           run('INSERT INTO completed_trip(ride,driver,ordinal) SELECT ?,?,coalesce(max(ordinal),0)+1 FROM completed_trip WHERE driver=?',r.id,r.driver,r.driver);

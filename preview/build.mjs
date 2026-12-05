@@ -4,6 +4,8 @@ import {stripTypeScriptTypes} from 'node:module';
 import {tmpdir} from 'node:os';
 import {basename,join} from 'node:path';
 import {database} from '../rides.ts';
+import {day} from '../domain.ts';
+import {seedPrototype} from './fixtures.mjs';
 
 const output=new URL('../dist/',import.meta.url);
 const file=name=>new URL(name,output);
@@ -21,16 +23,22 @@ await cp(source('static'),output,{recursive:true,filter:path=>!pilotFiles.has(ba
 await writeFile(file('sql-asm.js'),bytes);
 await copyFile(source('preview/sql-js-LICENSE.txt'),file('sql-js-LICENSE.txt'));
 await copyFile(source('preview/transport.js'),file('transport.js'));
+await copyFile(source('preview/fixtures.mjs'),file('fixtures.js'));
 for(const version of ['004','005','006'])await copyFile(source(`migrations/${version}.sql`),file(`${version}.sql`));
 const domain=await readFile(source('domain.ts'),'utf8');
 await writeFile(file('domain.js'),stripTypeScriptTypes(domain).replace('./static/routes.js','./routes.js'));
 const html=await readFile(file('index.html'),'utf8');
-await writeFile(file('index.html'),html.replace('<script type="module"', '<script src="/sql-asm.js"></script>\n  <script type="module"'));
+await writeFile(file('index.html'),html
+  .replace('<body>','<body data-prototype>')
+  .replace('Classroom demo','Public prototype')
+  .replace('<script type="module"', '<script src="./sql-asm.js"></script>\n  <script type="module"'));
 const tmp=await mkdtemp(join(tmpdir(),'college-chalo-'));
 try{
   const seed=join(tmp,'fictional.sqlite');
-  const db=database(seed);
-  db.exec('PRAGMA journal_mode=DELETE');
-  db.close();
+  const db=database(seed,false);
+  try{
+    db.exec('PRAGMA journal_mode=DELETE');
+    seedPrototype(db,day(365));
+  }finally{db.close();}
   await copyFile(seed,file('fictional.sqlite'));
 }finally{await rm(tmp,{recursive:true,force:true});}
