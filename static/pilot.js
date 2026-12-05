@@ -34,18 +34,22 @@ async function load(){
   if(!queue.length)el('queue').textContent='No pending requests.';
   for(const request of queue){
     const item=document.createElement('article'),title=document.createElement('h3');
+    item.className='pilot-review-card';
     title.textContent=request.email+' · '+request.role;item.append(title);
     const label=document.createElement('label'),adult=document.createElement('input');
-    adult.type='checkbox';label.append(adult,'I confirmed the requested role and age 18+');item.append(label);
+    label.className='tick';adult.type='checkbox';label.append(adult,'I confirmed the requested role and age 18+');item.append(label);
     const display=input('Confirmed display name','text');display.control.maxLength=50;item.append(display.label);
+    const actions=element('div');actions.className='pilot-review-actions';
     for(const decision of ['Approved','Rejected']){
       const button=document.createElement('button');button.textContent=decision==='Approved'?'Approve':'Reject';
+      if(decision==='Approved')button.className='primary';
       button.onclick=async()=>{
         try{await api('pilot-decide',{id:request.id,decision,adultConfirmed:adult.checked,displayName:display.control.value});await load();el('status').textContent='Decision recorded.'}
         catch(error){el('status').textContent=error.message}
       };
-      item.append(button);
+      actions.append(button);
     }
+    item.append(actions);
     el('queue').append(item);
   }
 }
@@ -101,7 +105,7 @@ async function jpeg(file){
 function renderChecks(driving){
   const container=el('checks');container.replaceChildren();
   for(const check of driving.checks){
-    const form=element('form');form.className='panel';
+    const form=element('form');form.className='panel pilot-review-card';
     form.append(element('h3',check.kind+' approval'));
     if(check.validUntil){
       const active=check.validUntil>=driving.today;
@@ -127,7 +131,8 @@ function renderChecks(driving){
           form.append(photo.label,element('p','Use a JPEG of the car with its registration number visible. You can renew the same approved car without uploading a new photo.'));
         }else form.append(element('p','Use an identifier the passenger can recognize. Changing vehicles requires a new review.'));
       }
-      form.append(element('button','Request '+check.kind.toLowerCase()+' review'));
+      const request=element('button','Request '+check.kind.toLowerCase()+' review');request.className='primary';
+      form.append(request);
       submitAction(form,async()=>api('pilot-request-driving',{kind:check.kind,vehicle:vehicle.control.value,photo:await jpeg(photo.control.files[0])}));
     }
     container.append(form);
@@ -137,17 +142,20 @@ function renderDrivingQueue(rows){
   const container=el('drivingQueue');container.replaceChildren();
   if(!rows.length)container.textContent='No pending driving checks.';
   for(const row of rows){
-    const form=element('form');form.className='panel';
+    const form=element('form');form.className='panel pilot-review-card';
     form.append(element('h3',row.kind+' · '+row.email));
     if(row.vehicle)form.append(element('p','Vehicle · '+row.vehicle));
     form.append(element('p',row.instructions));
     const evidence=row.kind==='Driver'?'I checked the driving licence and eligibility':'I checked the vehicle papers and matched the registration number and car photo';
     const verified=input(evidence,'checkbox'),expiry=input('Approval valid through (IST)','date');
+    verified.label.className='tick';
     verified.control.required=true;expiry.control.required=true;
     const approve=element('button','Approve '+row.kind.toLowerCase()),reject=element('button','Reject '+row.kind.toLowerCase());
+    approve.className='primary';
     if(row.hasPhoto){
       const viewPhoto=element('button','View submitted car photo'),image=element('img');
       viewPhoto.type='button';image.alt='Submitted car and registration number';image.width=240;image.hidden=true;
+      image.className='pilot-review-photo';
       approve.disabled=true;verified.control.disabled=true;
       viewPhoto.onclick=async()=>{
         try{
@@ -160,7 +168,8 @@ function renderDrivingQueue(rows){
       };
       form.append(viewPhoto,image);
     }
-    reject.formNoValidate=true;form.append(verified.label,expiry.label,approve,reject);
+    const actions=element('div');actions.className='pilot-review-actions';actions.append(approve,reject);
+    reject.formNoValidate=true;form.append(verified.label,expiry.label,actions);
     submitAction(form,button=>api('pilot-decide-driving',{id:row.id,decision:button===approve?'Approved':'Rejected',
       confirmed:verified.control.checked,expires:expiry.control.value}));
     container.append(form);
